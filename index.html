@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Dream Trip Blender — one trip, two tastes</title>
+    <meta name="description"
+        content="Blend a mountain lover's and a beach lover's tastes into trips that make you both happy. Scored, itinerary-planned, mapped and costed.">
+    <meta name="theme-color" content="#070a1c">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Inter:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <noscript>
+        <style>
+            .reveal {
+                opacity: 1 !important;
+                transform: none !important
+            }
+        </style>
+    </noscript>
+    <style>
+        /* ===================== DESIGN TOKENS ===================== */
+        :root {
+            --bg: #070a1c;
+            --ink: #f3f5ff;
+            --mut: #a9b2d6;
+            --line: rgba(255, 255, 255, .14);
+            --A: #8ec5ff;
+            --A2: #e8f3ff;
+            --B: #ff8a78;
+            --B2: #27d3c4;
+            --sun: #ffc46b;
+            --glass: rgba(16, 22, 52, .58);
+            --r: 22px;
+            --gradAB: linear-gradient(90deg, #8ec5ff, #e8f3ff 28%, #ffc46b 50%, #27d3c4 76%, #ff8a78);
+            --serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+            --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        html {
+            scroll-behavior: auto
+        }
+
+        html.lenis,
+        html.lenis body {
+            height: auto
+        }
+
+        .lenis.lenis-smooth {
+            scroll-behavior: auto !important
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 400 16px/1.55 var(--sans);
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden
+        }
+
+        a {
+            color: inherit
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+            color: inherit
+        }
+
+        .sr {
+            position: absolute !important;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap
+        }
+
+        :focus-visible {
+            outline: 3px solid var(--sun);
+            outline-offset: 3px;
+            border-radius: 8px
+        }
+
+        .skip {
+            position: fixed;
+            left: 12px;
+            top: -70px;
+            z-index: 100;
+            background: #fff;
+            color: #000;
+            padding: 10px 14px;
+            border-radius: 10px;
+            transition: top .2s
+        }
+
+        .skip:focus {
+            top: 12px
+        }
+
+        /* ===================== BACKGROUND LAYERS ===================== */
+        #gl {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            display: block
+        }
+
+        #bgfallback {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            display: none;
+            background:
+                radial-gradient(60% 50% at 16% 72%, rgba(142, 197, 255, .30), transparent 70%),
+                radial-gradient(60% 50% at 84% 72%, rgba(39, 211, 196, .30), transparent 70%),
+                radial-gradient(50% 40% at 50% 88%, rgba(255, 150, 90, .38), transparent 70%),
+                linear-gradient(180deg, #070a1c 0%, #161b4a 55%, #4a2f6a 100%)
+        }
+
+        body.no3d #gl {
+            display: none
+        }
+
+        body.no3d #bgfallback {
+            display: block
+        }
+
+        main {
+            position: relative;
+            z-index: 1
+        }
+
+        #progress {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            z-index: 50;
+            background: rgba(255, 255, 255, .06)
+        }
+
+        #progress i {
+            display: block;
+            height: 100%;
+            transform-origin: 0 50%;
+            transform: scaleX(0);
+            background: var(--gradAB)
+        }
+
+        .brand {
+            position: fixed;
+            top: 16px;
+            left: 22px;
+            z-index: 40;
+            font: 600 1.2rem var(--serif);
+            letter-spacing: .02em
+        }
+
+        .brand a {
+            text-decoration: none
+        }
+
+        .brand em {
+            font-style: italic;
+            color: var(--sun)
+        }
+
+        .dots {
+            position: fixed;
+            right: 18px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 40;
+            display: flex;
+            flex-direction: column;
+            gap: 14px
+        }
+
+        .dots a {
+            display: block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, .55);
+            position: relative;
+            transition: transform .25s, background .25s, border-color .25s
+        }
+
+        .dots a:hover,
+        .dots a.on {
+            background: var(--sun);
+            border-color: var(--sun);
+            transform: scale(1.3)
+        }
+
+        .dots a span {
+            position: absolute;
+            right: 24px;
+            top: 50%;
+            transform: translateY(-50%);
+            white-space: nowrap;
+            font-size: .75rem;
+            opacity: 0;
+            pointer-events: none;
+            background: rgba(10, 14, 38, .9);
+            padding: 3px 9px;
+            border-radius: 6px;
+            transition: opacity .2s
+        }
+
+        .dots a:hover span,
+        .dots a:focus-visible span {
+            opacity: 1
+        }
+
+        /* ===================== TYPE & LAYOUT ===================== */
+        .sec {
+            position: relative;
+            padding: 8vh 5vw
+        }
+
+        .wrap {
+            max-width: 1240px;
+            margin: 0 auto
+        }
+
+        .eyebrow {
+            font: 600 .78rem var(--sans);
+            letter-spacing: .22em;
+            text-transform: uppercase;
+            color: var(--sun);
+            margin: 0 0 .8rem
+        }
+
+        h2 {
+            font: 600 clamp(2.2rem, 5.2vw, 4.2rem)/1.02 var(--serif);
+            margin: 0 0 .5rem;
+            letter-spacing: -.01em
+        }
+
+        h2 em {
+            font-style: italic;
+            color: var(--sun)
+        }
+
+        h3 {
+            margin: 0
+        }
+
+        .lede {
+            color: var(--mut);
+            max-width: 60ch;
+            font-size: 1.06rem
+        }
+
+        .glass {
+            background: var(--glass);
+            backdrop-filter: blur(18px) saturate(1.35);
+            -webkit-backdrop-filter: blur(18px) saturate(1.35);
+            border: 1px solid var(--line);
+            border-radius: var(--r);
+            box-shadow: 0 24px 70px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06)
+        }
+
+        @supports not (backdrop-filter:blur(1px)) {
+            .glass {
+                background: rgba(14, 19, 46, .92)
+            }
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(26px);
+            transition: opacity .9s cubic-bezier(.2, .7, .2, 1), transform .9s cubic-bezier(.2, .7, .2, 1)
+        }
+
+        .reveal.in {
+            opacity: 1;
+            transform: none
+        }
+
+        .note {
+            color: var(--mut);
+            font-size: .85rem
+        }
+
+        /* ===================== HERO ===================== */
+        #hero {
+            height: 165vh;
+            position: relative
+        }
+
+        .hero-inner {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 0 6vw;
+            text-align: center
+        }
+
+        .hero-copy {
+            max-width: 980px
+        }
+
+        h1 {
+            font: 600 clamp(3.2rem, 10.5vw, 9.2rem)/.9 var(--serif);
+            margin: .1em 0 .22em;
+            letter-spacing: -.025em;
+            text-shadow: 0 8px 60px rgba(0, 0, 0, .45)
+        }
+
+        h1 em {
+            font-style: italic;
+            background: var(--gradAB);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            padding-right: .06em
+        }
+
+        .hero .lede {
+            margin: 0 auto 1.8rem;
+            color: #d3d9f5;
+            font-size: clamp(1rem, 1.6vw, 1.2rem)
+        }
+
+        .cta {
+            display: inline-flex;
+            gap: .6rem;
+            align-items: center;
+            padding: .95rem 1.7rem;
+            border-radius: 99px;
+            border: 0;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 600;
+            color: #1b1030;
+            background: linear-gradient(110deg, #ffd98f, #ffb070 55%, #ff8a78);
+            box-shadow: 0 10px 40px rgba(255, 150, 90, .35);
+            transition: transform .25s, box-shadow .25s
+        }
+
+        .cta:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 50px rgba(255, 150, 90, .5)
+        }
+
+        .cta:active {
+            transform: translateY(0) scale(.98)
+        }
+
+        .cta.ghost {
+            background: rgba(255, 255, 255, .08);
+            color: var(--ink);
+            border: 1px solid var(--line);
+            box-shadow: none
+        }
+
+        .cta.ghost:hover {
+            background: rgba(255, 255, 255, .16)
+        }
+
+        .flank {
+            position: absolute;
+            bottom: 9vh;
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+            font: 600 .8rem var(--sans);
+            letter-spacing: .2em;
+            text-transform: uppercase;
+            color: #dbe4ff
+        }
+
+        .flank.left {
+            left: 5vw
+        }
+
+        .flank.right {
+            right: 5vw
+        }
+
+        .flank svg {
+            width: 26px;
+            height: 26px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            stroke-linecap: round;
+            stroke-linejoin: round
+        }
+
+        .scrollcue {
+            position: absolute;
+            bottom: 3vh;
+            left: 50%;
+            width: 1px;
+            height: 46px;
+            background: linear-gradient(var(--sun), transparent);
+            animation: cue 2s ease-in-out infinite
+        }
+
+        @keyframes cue {
+            0% {
+                transform: scaleY(0);
+                transform-origin: top
+            }
+
+            50% {
+                transform: scaleY(1);
+                transform-origin: top
+            }
+
+            51% {
+                transform-origin: bottom
+            }
+
+            100% {
+                transform: scaleY(0);
+                transform-origin: bottom
+            }
+        }
+
+        .reduced #hero {
+            height: auto
+        }
+
+        .reduced .hero-inner {
+            position: relative;
+            min-height: 100vh
+        }
+
+        /* ===================== PREFERENCES ===================== */
+        .profiles {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            perspective: 1600px;
+            margin-top: 44px
+        }
+
+        .pwrap {
+            transform-style: preserve-3d;
+            will-change: transform
+        }
+
+        .profile {
+            padding: 28px 28px 30px;
+            animation: float 8s ease-in-out infinite
+        }
+
+        .profile.B {
+            animation-delay: -4s
+        }
+
+        @keyframes float {
+            50% {
+                transform: translateY(-8px)
+            }
+        }
+
+        .profile.A {
+            --ac: var(--A);
+            --ac2: var(--A2)
+        }
+
+        .profile.B {
+            --ac: var(--B);
+            --ac2: var(--B2)
+        }
+
+        .phead {
+            display: flex;
+            flex-direction: column;
+            gap: .2rem
+        }
+
+        .role {
+            display: inline-flex;
+            align-items: center;
+            gap: .5rem;
+            font: 600 .75rem var(--sans);
+            letter-spacing: .18em;
+            text-transform: uppercase;
+            color: var(--ac)
+        }
+
+        .role svg {
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round
+        }
+
+        .pname {
+            background: transparent;
+            border: 0;
+            border-bottom: 1px dashed var(--line);
+            font: 600 2.3rem/1.1 var(--serif);
+            padding: .1rem 0;
+            width: 100%;
+            transition: border-color .25s
+        }
+
+        .pname:hover {
+            border-bottom-color: var(--ac)
+        }
+
+        .pname:focus {
+            outline: none;
+            border-bottom: 1px solid var(--ac);
+            box-shadow: 0 8px 20px -14px var(--ac)
+        }
+
+        fieldset {
+            border: 0;
+            margin: 22px 0 0;
+            padding: 0;
+            min-width: 0
+        }
+
+        legend {
+            font: 600 .72rem var(--sans);
+            letter-spacing: .2em;
+            text-transform: uppercase;
+            color: var(--mut);
+            padding: 0;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--line);
+            width: 100%;
+            padding-bottom: 6px
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 1rem;
+            margin: 12px 0 6px;
+            font-size: .92rem;
+            color: #d6dcf6
+        }
+
+        output {
+            font-weight: 600;
+            color: var(--ink);
+            font-variant-numeric: tabular-nums
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 28px;
+            background: transparent;
+            margin: 0;
+            cursor: pointer
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, var(--ac) var(--p, 50%), rgba(255, 255, 255, .15) var(--p, 50%))
+        }
+
+        input[type=range]::-moz-range-track {
+            height: 6px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, var(--ac) var(--p, 50%), rgba(255, 255, 255, .15) var(--p, 50%))
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            margin-top: -8px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #fff, var(--ac2, #fff) 60%);
+            border: 2px solid var(--ac);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+            transition: transform .2s
+        }
+
+        input[type=range]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            border: 2px solid var(--ac);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, .45)
+        }
+
+        input[type=range]:hover::-webkit-slider-thumb {
+            transform: scale(1.15)
+        }
+
+        input[type=range]:active::-webkit-slider-thumb {
+            transform: scale(1.28)
+        }
+
+        .dual {
+            position: relative;
+            height: 28px
+        }
+
+        .dual .track {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 11px;
+            height: 6px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, .15)
+        }
+
+        .dual .fill {
+            position: absolute;
+            top: 11px;
+            height: 6px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, var(--A), var(--sun), var(--B))
+        }
+
+        .dual input {
+            position: absolute;
+            left: 0;
+            top: 0;
+            pointer-events: none
+        }
+
+        .dual input::-webkit-slider-runnable-track {
+            background: transparent
+        }
+
+        .dual input::-moz-range-track {
+            background: transparent
+        }
+
+        .dual input::-webkit-slider-thumb {
+            pointer-events: auto
+        }
+
+        .dual input::-moz-range-thumb {
+            pointer-events: auto
+        }
+
+        .seg {
+            display: flex;
+            background: rgba(255, 255, 255, .07);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 3px;
+            gap: 3px
+        }
+
+        .seg label {
+            flex: 1;
+            position: relative;
+            cursor: pointer
+        }
+
+        .seg input {
+            position: absolute;
+            opacity: 0;
+            inset: 0;
+            cursor: pointer
+        }
+
+        .seg span {
+            display: block;
+            text-align: center;
+            padding: .45rem .5rem;
+            border-radius: 9px;
+            font-size: .88rem;
+            color: #cfd6f3;
+            transition: background .25s, color .25s, transform .15s
+        }
+
+        .seg label:hover span {
+            background: rgba(255, 255, 255, .1)
+        }
+
+        .seg input:checked+span {
+            background: linear-gradient(120deg, var(--ac, #ffc46b), var(--ac2, #ffd98f));
+            color: #10142e;
+            font-weight: 600
+        }
+
+        .seg input:focus-visible+span {
+            outline: 3px solid var(--sun);
+            outline-offset: 2px
+        }
+
+        .seg label:active span {
+            transform: scale(.96)
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px
+        }
+
+        .chip {
+            cursor: pointer;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .06);
+            padding: .42rem .95rem;
+            border-radius: 99px;
+            font-size: .88rem;
+            transition: transform .2s, background .25s, border-color .25s, color .25s
+        }
+
+        .chip:hover {
+            transform: translateY(-2px);
+            border-color: var(--ac);
+            background: rgba(255, 255, 255, .12)
+        }
+
+        .chip:active {
+            transform: scale(.94)
+        }
+
+        .chip[aria-pressed=true] {
+            background: linear-gradient(120deg, var(--ac), var(--ac2));
+            color: #0d1230;
+            font-weight: 600;
+            border-color: transparent
+        }
+
+        .chip.pop {
+            animation: pop .35s ease
+        }
+
+        @keyframes pop {
+            40% {
+                transform: scale(1.14)
+            }
+        }
+
+        .trip {
+            grid-column: 1/-1;
+            margin-top: 28px;
+            padding: 26px 30px;
+            display: grid;
+            grid-template-columns: 1.2fr 1fr 1fr;
+            gap: 34px;
+            align-items: start;
+            --ac: var(--sun);
+            --ac2: #ffd98f
+        }
+
+        .trip .row:first-child {
+            margin-top: 0
+        }
+
+        select {
+            width: 100%;
+            background: rgba(255, 255, 255, .08);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: .6rem .8rem;
+            appearance: none;
+            cursor: pointer;
+            transition: border-color .2s, background .2s;
+            background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%);
+            background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+            background-size: 6px 6px;
+            background-repeat: no-repeat
+        }
+
+        select:hover {
+            border-color: var(--sun)
+        }
+
+        select option {
+            color: #000
+        }
+
+        /* ===================== SCORING / CAROUSEL ===================== */
+        .how {
+            margin: 26px 0 0;
+            padding: 0;
+            overflow: hidden
+        }
+
+        .how summary {
+            cursor: pointer;
+            list-style: none;
+            padding: 16px 22px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            transition: background .2s
+        }
+
+        .how summary::-webkit-details-marker {
+            display: none
+        }
+
+        .how summary:hover {
+            background: rgba(255, 255, 255, .05)
+        }
+
+        .how summary::after {
+            content: '+';
+            font-size: 1.4rem;
+            color: var(--sun);
+            transition: transform .3s
+        }
+
+        .how[open] summary::after {
+            transform: rotate(45deg)
+        }
+
+        .how .body {
+            padding: 4px 22px 22px;
+            color: #d6dcf6;
+            font-size: .95rem
+        }
+
+        .how code {
+            display: block;
+            background: rgba(0, 0, 0, .35);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin: 10px 0;
+            font: 500 .86rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: #ffe1ab;
+            overflow-x: auto;
+            white-space: pre
+        }
+
+        .how table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .88rem;
+            margin-top: 10px
+        }
+
+        .how th,
+        .how td {
+            padding: 6px 8px;
+            text-align: left;
+            border-bottom: 1px solid var(--line)
+        }
+
+        .how th {
+            color: var(--mut);
+            font-weight: 600
+        }
+
+        .pinwrap {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding-top: 4vh
+        }
+
+        .stage {
+            position: relative;
+            height: clamp(500px, 66vh, 620px);
+            perspective: 1500px;
+            perspective-origin: 50% 40%;
+            margin-top: 10px
+        }
+
+        .ring {
+            position: absolute;
+            inset: 0;
+            transform-style: preserve-3d
+        }
+
+        .dcard {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: min(80vw, 330px);
+            padding: 22px;
+            border-radius: 26px;
+            background: linear-gradient(160deg, rgba(28, 36, 84, .86), rgba(14, 18, 44, .82));
+            border: 1px solid var(--line);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            will-change: transform, opacity;
+            transition: box-shadow .5s, border-color .5s;
+            cursor: pointer
+        }
+
+        .dcard.front {
+            border-color: rgba(255, 196, 107, .75);
+            box-shadow: 0 0 0 1px rgba(255, 196, 107, .4), 0 0 80px rgba(255, 150, 90, .38), 0 30px 80px rgba(0, 0, 0, .55)
+        }
+
+        .dcard .rank {
+            font: 600 .75rem var(--sans);
+            letter-spacing: .2em;
+            color: var(--sun);
+            display: flex;
+            justify-content: space-between
+        }
+
+        .dcard .tag {
+            color: #14193a;
+            background: var(--sun);
+            border-radius: 99px;
+            padding: 1px 9px;
+            letter-spacing: .06em
+        }
+
+        .dcard h3 {
+            font: 600 1.75rem/1.05 var(--serif);
+            margin: .5rem 0 .1rem
+        }
+
+        .dcard .where {
+            color: var(--mut);
+            font-size: .86rem;
+            margin: 0
+        }
+
+        .harm {
+            display: flex;
+            align-items: baseline;
+            gap: .5rem;
+            margin: .9rem 0 .6rem
+        }
+
+        .harm .num {
+            font: 600 4rem/1 var(--serif);
+            background: linear-gradient(120deg, #e8f3ff, #ffd98f 55%, #ff9f80);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-variant-numeric: tabular-nums
+        }
+
+        .harm small {
+            color: var(--mut);
+            letter-spacing: .14em;
+            text-transform: uppercase;
+            font-size: .7rem
+        }
+
+        .two {
+            display: grid;
+            gap: 8px
+        }
+
+        .sc {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 2px 8px;
+            font-size: .84rem;
+            align-items: center
+        }
+
+        .sc .who {
+            color: #cfd6f3;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap
+        }
+
+        .sc b {
+            font-variant-numeric: tabular-nums
+        }
+
+        .sc .bar {
+            grid-column: 1/-1;
+            height: 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, .12);
+            overflow: hidden
+        }
+
+        .sc .bar i {
+            display: block;
+            height: 100%;
+            width: var(--w);
+            border-radius: 5px;
+            transition: width 1s cubic-bezier(.2, .7, .2, 1)
+        }
+
+        .sc.A .bar i {
+            background: linear-gradient(90deg, #8ec5ff, #e8f3ff)
+        }
+
+        .sc.B .bar i {
+            background: linear-gradient(90deg, #27d3c4, #ff8a78)
+        }
+
+        .why {
+            font-size: .84rem;
+            color: #d3d9f3;
+            margin: .8rem 0 1rem;
+            min-height: 3.7em
+        }
+
+        .pick {
+            width: 100%;
+            border: 0;
+            cursor: pointer;
+            padding: .7rem 1rem;
+            border-radius: 12px;
+            font-weight: 600;
+            color: #1b1030;
+            background: linear-gradient(110deg, #ffd98f, #ffb070 60%, #ff8a78);
+            transition: transform .2s, box-shadow .2s
+        }
+
+        .pick:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(255, 150, 90, .4)
+        }
+
+        .pick:active {
+            transform: scale(.97)
+        }
+
+        .dcard.chosen .pick {
+            background: rgba(255, 255, 255, .14);
+            color: var(--ink)
+        }
+
+        .carctl {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            align-items: center;
+            margin-top: 8px
+        }
+
+        .rb {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .08);
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: background .2s, transform .2s
+        }
+
+        .rb:hover {
+            background: rgba(255, 255, 255, .18);
+            transform: scale(1.08)
+        }
+
+        .rb:active {
+            transform: scale(.94)
+        }
+
+        .noring .pinwrap {
+            min-height: 0
+        }
+
+        .noring .stage {
+            height: auto;
+            perspective: none
+        }
+
+        .noring .ring {
+            position: static;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 20px
+        }
+
+        .noring .dcard {
+            position: relative;
+            left: auto;
+            top: auto;
+            width: auto;
+            transform: none !important;
+            opacity: 1 !important
+        }
+
+        .noring .carctl {
+            display: none
+        }
+
+        /* ===================== ITINERARY ===================== */
+        .two-col {
+            display: grid;
+            grid-template-columns: minmax(270px, 350px) 1fr;
+            gap: 40px;
+            align-items: start;
+            margin-top: 36px
+        }
+
+        .rail {
+            position: sticky;
+            top: 11vh;
+            padding: 24px
+        }
+
+        .rail h3 {
+            font: 600 1.7rem/1.1 var(--serif)
+        }
+
+        .fair {
+            margin: 18px 0 8px
+        }
+
+        .meter {
+            display: flex;
+            height: 14px;
+            border-radius: 10px;
+            overflow: hidden;
+            background: rgba(255, 255, 255, .1)
+        }
+
+        .meter i {
+            display: block;
+            height: 100%;
+            transition: width .6s cubic-bezier(.2, .7, .2, 1)
+        }
+
+        .meter .a {
+            background: linear-gradient(90deg, #8ec5ff, #e8f3ff)
+        }
+
+        .meter .x {
+            background: linear-gradient(90deg, #ffc46b, #ffa060)
+        }
+
+        .meter .b {
+            background: linear-gradient(90deg, #27d3c4, #ff8a78)
+        }
+
+        .fairtxt {
+            display: flex;
+            justify-content: space-between;
+            font-size: .9rem;
+            margin-top: 8px;
+            gap: 8px
+        }
+
+        .legend {
+            display: grid;
+            gap: 6px;
+            margin: 14px 0;
+            font-size: .86rem;
+            color: #cfd6f3
+        }
+
+        .legend div {
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .badge {
+            display: inline-block;
+            font: 600 .72rem var(--sans);
+            padding: 2px 10px;
+            border-radius: 99px;
+            border: 1px solid;
+            min-width: 40px;
+            text-align: center
+        }
+
+        .badge.A {
+            color: #c7e3ff;
+            background: rgba(142, 197, 255, .16);
+            border-color: rgba(142, 197, 255, .55)
+        }
+
+        .badge.B {
+            color: #ffb9ad;
+            background: rgba(255, 138, 120, .16);
+            border-color: rgba(255, 138, 120, .55)
+        }
+
+        .badge.X {
+            color: #ffdc99;
+            background: rgba(255, 196, 107, .16);
+            border-color: rgba(255, 196, 107, .55)
+        }
+
+        .mini {
+            font-size: .85rem;
+            padding: .55rem .9rem;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .07);
+            cursor: pointer;
+            transition: background .2s, transform .2s
+        }
+
+        .mini:hover {
+            background: rgba(255, 255, 255, .16);
+            transform: translateY(-1px)
+        }
+
+        .mini:active {
+            transform: scale(.96)
+        }
+
+        .day {
+            position: relative;
+            padding: 22px 24px 20px;
+            margin-bottom: 26px;
+            overflow: hidden;
+            transition: box-shadow .3s, border-color .3s;
+            transform-style: preserve-3d
+        }
+
+        .day.sel {
+            border-color: var(--sun);
+            box-shadow: 0 0 0 1px var(--sun), 0 24px 70px rgba(255, 170, 90, .22)
+        }
+
+        .day .wm {
+            position: absolute;
+            right: 16px;
+            top: -24px;
+            font: 600 9rem/1 var(--serif);
+            color: rgba(255, 255, 255, .06);
+            pointer-events: none;
+            user-select: none
+        }
+
+        .day header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            position: relative;
+            margin-bottom: 10px;
+            flex-wrap: wrap
+        }
+
+        .day h3 {
+            font: 600 1.6rem var(--serif)
+        }
+
+        .dtype {
+            font: 600 .68rem var(--sans);
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            margin-left: .6rem;
+            vertical-align: middle;
+            padding: 2px 9px;
+            border-radius: 99px;
+            border: 1px solid
+        }
+
+        .dtype.A {
+            color: #c7e3ff;
+            border-color: rgba(142, 197, 255, .5)
+        }
+
+        .dtype.B {
+            color: #ffb9ad;
+            border-color: rgba(255, 138, 120, .5)
+        }
+
+        .dtype.X {
+            color: #ffdc99;
+            border-color: rgba(255, 196, 107, .5)
+        }
+
+        .dtype.E {
+            color: var(--mut);
+            border-color: var(--line)
+        }
+
+        .acts {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            position: relative
+        }
+
+        .act {
+            display: grid;
+            grid-template-columns: 84px 56px 1fr auto;
+            gap: 10px;
+            align-items: center;
+            padding: 10px 6px;
+            border-top: 1px solid var(--line);
+            border-radius: 10px;
+            transition: background .2s
+        }
+
+        .act:hover {
+            background: rgba(255, 255, 255, .05)
+        }
+
+        .act.dragging {
+            opacity: .4
+        }
+
+        .act.over {
+            box-shadow: 0 -2px 0 var(--sun)
+        }
+
+        .slot {
+            font-size: .74rem;
+            color: var(--mut);
+            letter-spacing: .08em;
+            text-transform: uppercase
+        }
+
+        .aname {
+            font-weight: 500
+        }
+
+        .ctl {
+            display: flex;
+            gap: 4px
+        }
+
+        .ctl button {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .06);
+            cursor: pointer;
+            transition: background .2s, transform .15s
+        }
+
+        .ctl button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, .2);
+            transform: translateY(-1px)
+        }
+
+        .ctl button:active:not(:disabled) {
+            transform: scale(.9)
+        }
+
+        .ctl button:disabled {
+            opacity: .3;
+            cursor: default
+        }
+
+        .ctl button[data-act=del]:hover {
+            background: rgba(255, 100, 100, .3)
+        }
+
+        .add {
+            margin-top: 10px
+        }
+
+        /* ===================== MAP & COST ===================== */
+        #mapcost {
+            background: linear-gradient(180deg, rgba(6, 9, 26, 0) 0, rgba(6, 9, 26, .93) 14%, rgba(6, 9, 26, .93) 84%, rgba(6, 9, 26, 0) 100%);
+            padding-top: 11vh;
+            padding-bottom: 11vh
+        }
+
+        #map-wrap {
+            position: relative;
+            border-radius: 26px;
+            overflow: hidden;
+            border: 1px solid var(--line);
+            margin-top: 26px;
+            box-shadow: 0 30px 90px rgba(0, 0, 0, .5)
+        }
+
+        #map {
+            height: min(64vh, 560px);
+            background: #0d1230
+        }
+
+        .leaflet-tile-pane {
+            filter: brightness(.88) saturate(.9) contrast(1.05)
+        }
+
+        .leaflet-container {
+            font-family: var(--sans)
+        }
+
+        .maperr {
+            padding: 40px;
+            text-align: center;
+            color: var(--mut)
+        }
+
+        .pinwrap2 {
+            background: none;
+            border: none
+        }
+
+        .pin {
+            display: grid;
+            place-items: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            font: 700 .8rem var(--sans);
+            border: 2px solid #fff;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, .55)
+        }
+
+        .pin.A {
+            background: #8ec5ff;
+            color: #06122c
+        }
+
+        .pin.B {
+            background: #ff8a78;
+            color: #2a0a08
+        }
+
+        .pin.X {
+            background: #ffc46b;
+            color: #2a1a00
+        }
+
+        .mapbar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 14px
+        }
+
+        .dchip {
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .07);
+            padding: .35rem .85rem;
+            border-radius: 99px;
+            cursor: pointer;
+            font-size: .85rem;
+            transition: background .2s, transform .2s
+        }
+
+        .dchip:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, .16)
+        }
+
+        .dchip[aria-pressed=true] {
+            background: var(--sun);
+            color: #1b1030;
+            font-weight: 600;
+            border-color: transparent
+        }
+
+        .cost {
+            margin-top: 56px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px
+        }
+
+        .cost>div {
+            padding: 28px
+        }
+
+        .big {
+            font: 600 3.2rem/1 var(--serif);
+            margin: .3rem 0
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            margin: 16px 0 22px
+        }
+
+        .kpi small {
+            display: block;
+            color: var(--mut);
+            font-size: .75rem;
+            letter-spacing: .1em;
+            text-transform: uppercase
+        }
+
+        .kpi b {
+            font: 600 1.5rem var(--serif)
+        }
+
+        .donutwrap {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+            flex-wrap: wrap
+        }
+
+        .donut {
+            width: 190px;
+            height: 190px;
+            position: relative;
+            flex: none
+        }
+
+        .donut svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg)
+        }
+
+        .donut circle {
+            fill: none;
+            stroke-width: 6.5
+        }
+
+        .donut .mid {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-content: center;
+            text-align: center
+        }
+
+        .donut .mid b {
+            font: 600 1.4rem var(--serif)
+        }
+
+        .donut .mid small {
+            color: var(--mut);
+            font-size: .7rem
+        }
+
+        .bars {
+            flex: 1;
+            min-width: 230px;
+            display: grid;
+            gap: 12px
+        }
+
+        .brow {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 3px 10px;
+            font-size: .88rem
+        }
+
+        .brow .t {
+            height: 8px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, .1);
+            grid-column: 1/-1;
+            overflow: hidden
+        }
+
+        .brow .t i {
+            display: block;
+            height: 100%;
+            transform-origin: 0 50%;
+            transform: scaleX(0);
+            border-radius: 8px
+        }
+
+        .sw {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            margin-right: 7px
+        }
+
+        .bud {
+            display: grid;
+            gap: 12px;
+            margin-top: 6px
+        }
+
+        .budc {
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, .05)
+        }
+
+        .budc .ic {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            flex: none
+        }
+
+        .budc.ok .ic {
+            background: #27d3c4;
+            color: #052a26
+        }
+
+        .budc.warn .ic {
+            background: #ffc46b;
+            color: #2a1a00
+        }
+
+        .budc.bad .ic {
+            background: #ff6b6b;
+            color: #2a0505
+        }
+
+        .budc b {
+            display: block
+        }
+
+        .budc span {
+            font-size: .85rem;
+            color: var(--mut)
+        }
+
+        /* ===================== OUTRO ===================== */
+        #outro {
+            min-height: 90vh;
+            padding-top: 40vh
+        }
+
+        .outro-card {
+            max-width: 780px;
+            margin: 0 auto;
+            text-align: center;
+            padding: 44px 34px
+        }
+
+        .outro-card h2 {
+            font-size: clamp(2.4rem, 6vw, 5rem)
+        }
+
+        .sum {
+            color: #e2e7ff;
+            margin: .4rem 0 1.6rem
+        }
+
+        .btns {
+            display: flex;
+            gap: 14px;
+            justify-content: center;
+            flex-wrap: wrap
+        }
+
+        footer {
+            margin-top: 60px;
+            text-align: center;
+            color: var(--mut);
+            font-size: .82rem
+        }
+
+        #toast {
+            position: fixed;
+            left: 50%;
+            bottom: 28px;
+            transform: translate(-50%, 30px);
+            background: rgba(16, 22, 52, .95);
+            border: 1px solid var(--line);
+            padding: .7rem 1.2rem;
+            border-radius: 14px;
+            z-index: 90;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .3s, transform .3s
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0)
+        }
+
+        /* ===================== RESPONSIVE ===================== */
+        @media (max-width:1000px) {
+            .profiles {
+                grid-template-columns: 1fr
+            }
+
+            .trip {
+                grid-template-columns: 1fr;
+                gap: 20px
+            }
+
+            .two-col {
+                grid-template-columns: 1fr
+            }
+
+            .rail {
+                position: static
+            }
+
+            .cost {
+                grid-template-columns: 1fr
+            }
+        }
+
+        @media (max-width:700px) {
+            .sec {
+                padding: 6vh 5vw
+            }
+
+            .dots {
+                display: none
+            }
+
+            .flank {
+                display: none
+            }
+
+            .profile {
+                animation: none;
+                padding: 22px
+            }
+
+            .pname {
+                font-size: 1.9rem
+            }
+
+            .act {
+                grid-template-columns: 70px 48px 1fr;
+            }
+
+            .act .ctl {
+                grid-column: 1/-1;
+                justify-content: flex-end
+            }
+
+            .day .wm {
+                font-size: 6rem
+            }
+
+            .kpis {
+                grid-template-columns: 1fr 1fr
+            }
+
+            .brand {
+                font-size: 1rem
+            }
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+
+            *,
+            *::before,
+            *::after {
+                animation: none !important
+            }
+
+            .reveal {
+                transform: none;
+                transition: opacity .6s
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <a class="skip" href="#prefs">Skip to preferences</a>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div id="bgfallback" aria-hidden="true"></div>
+    <div id="progress" aria-hidden="true"><i></i></div>
+    <header class="brand"><a href="#hero" data-scroll>Dream Trip <em>Blender</em></a></header>
+    <nav class="dots" aria-label="Page sections">
+        <a href="#hero" data-scroll aria-label="Intro"><span>Intro</span></a>
+        <a href="#prefs" data-scroll aria-label="Preferences"><span>Preferences</span></a>
+        <a href="#scoring" data-scroll aria-label="Destinations"><span>Destinations</span></a>
+        <a href="#itinerary" data-scroll aria-label="Itinerary"><span>Itinerary</span></a>
+        <a href="#mapcost" data-scroll aria-label="Map and cost"><span>Map &amp; cost</span></a>
+        <a href="#outro" data-scroll aria-label="Save and share"><span>Save &amp; share</span></a>
+    </nav>
+
+    <main>
+        <!-- HERO -->
+        <section id="hero" class="hero" aria-label="Introduction">
+            <div class="hero-inner">
+                <div class="hero-copy">
+                    <p class="eyebrow">Where the mountains meet the sea</p>
+                    <h1>Dream Trip <em>Blender</em></h1>
+                    <p class="lede">One of you lives for the peaks. The other lives for the shore. Tell us both tastes
+                        and we&rsquo;ll blend them into trips that make you <em>both</em> happy &mdash; scored for
+                        fairness, planned day by day, mapped and costed.</p>
+                    <a class="cta" href="#prefs" data-scroll>Start blending <span aria-hidden="true">&darr;</span></a>
+                </div>
+                <div class="flank left" aria-hidden="true"><svg viewBox="0 0 24 24">
+                        <path d="M2 19 9 6l4 7 3-4 6 10z" />
+                    </svg>Mountains</div>
+                <div class="flank right" aria-hidden="true">Beaches<svg viewBox="0 0 24 24">
+                        <path d="M2 9c3-4 5 4 8 0s5 4 8 0 4 2 4 2M2 15c3-4 5 4 8 0s5 4 8 0 4 2 4 2" />
+                    </svg></div>
+                <div class="scrollcue" aria-hidden="true"></div>
+            </div>
+        </section>
+
+        <!-- PREFERENCES -->
+        <section id="prefs" class="sec" aria-labelledby="prefs-h">
+            <div class="wrap">
+                <p class="eyebrow reveal">01 &middot; Two tastes</p>
+                <h2 id="prefs-h" class="reveal">Who&rsquo;s packing <em>what?</em></h2>
+                <p class="lede reveal">Rename yourselves, then set each side&rsquo;s climate, budget and vibe.
+                    Everything below recalculates live.</p>
+                <div class="profiles" id="profiles"></div>
+                <div class="trip glass" id="trip" aria-label="Shared trip details">
+                    <div>
+                        <div class="row"><label for="days">Trip length</label><output id="days-out" for="days"></output>
+                        </div>
+                        <input type="range" class="rng" id="days" min="3" max="14" step="1"
+                            aria-label="Trip length in days">
+                    </div>
+                    <div>
+                        <div class="row"><label for="month">Travel month</label></div>
+                        <select id="month" aria-label="Travel month"></select>
+                    </div>
+                    <div>
+                        <div class="row"><span id="cur-l">Currency</span></div>
+                        <div class="seg" role="radiogroup" aria-labelledby="cur-l">
+                            <label><input type="radio" name="cur" value="INR" checked><span>&#8377; INR</span></label>
+                            <label><input type="radio" name="cur" value="USD"><span>$ USD</span></label>
+                            <label><input type="radio" name="cur" value="EUR"><span>&euro; EUR</span></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCORING -->
+        <section id="scoring" class="sec" aria-labelledby="score-h">
+            <div class="wrap">
+                <p class="eyebrow reveal">02 &middot; Harmony</p>
+                <h2 id="score-h" class="reveal">Where you&rsquo;ll <em>both</em> light up</h2>
+                <p class="lede reveal">Harmony rewards fairness, not just a high average &mdash; a destination that
+                    delights one and shrugs at the other drops down the list.</p>
+                <details class="how glass reveal" id="how">
+                    <summary>How we score</summary>
+                    <div class="body">
+                        <p>Each traveler gets a satisfaction score (0&ndash;100) per destination:</p>
+                        <code id="f-sat"></code>
+                        <p>Then the two scores are fused into one Harmony Score:</p>
+                        <code>harmony = 0.5 &times; mean(sA, sB) + 0.35 &times; min(sA, sB) + 0.15 &times; (100 &minus; |sA &minus; sB|)</code>
+                        <p class="note">Climate: temperature distance outside your range (softened by your tolerance)
+                            plus a humidity penalty. Budget: estimated cost per person vs your budget, with a stretch
+                            allowance if flexible. Vibe: overlap with the destination&rsquo;s tags plus activity-level
+                            closeness. Affinity: mountain score for A, beach score for B. All prices are rough
+                            estimates.</p>
+                        <table>
+                            <caption class="sr">All destinations ranked by harmony</caption>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Destination</th>
+                                    <th id="th-a">A</th>
+                                    <th id="th-b">B</th>
+                                    <th>Harmony</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rank-body"></tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+            <div class="wrap pinwrap" id="pinwrap">
+                <div class="stage" id="stage">
+                    <div class="ring" id="ring" role="group" aria-roledescription="carousel"
+                        aria-label="Top 5 destinations ranked by harmony"></div>
+                </div>
+                <div class="carctl">
+                    <button class="rb" id="prev" type="button" aria-label="Previous destination">&larr;</button>
+                    <span class="note" id="car-hint">Scroll, tap a card or use the arrows</span>
+                    <button class="rb" id="next" type="button" aria-label="Next destination">&rarr;</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ITINERARY -->
+        <section id="itinerary" class="sec" aria-labelledby="it-h">
+            <div class="wrap">
+                <p class="eyebrow reveal">03 &middot; The blend</p>
+                <h2 id="it-h" class="reveal">Your <em>mixed</em> itinerary</h2>
+                <p class="lede reveal">Mountain days, beach days and blend days, balanced toward whoever scored lower.
+                    Swap, remove or reorder anything &mdash; the fairness meter follows.</p>
+                <div class="two-col">
+                    <aside class="rail glass" aria-label="Itinerary summary">
+                        <h3 id="it-title">&mdash;</h3>
+                        <p class="note" id="it-sub"></p>
+                        <div class="fair">
+                            <div class="meter" id="meter" role="img" aria-label="Fairness meter"><i class="a"></i><i
+                                    class="x"></i><i class="b"></i></div>
+                            <div class="fairtxt" id="fairtxt"></div>
+                            <p class="note" id="faircount"></p>
+                        </div>
+                        <div class="legend">
+                            <div><span class="badge A">A</span><span data-name="A"></span></div>
+                            <div><span class="badge X">Both</span>Blend &mdash; both happy</div>
+                            <div><span class="badge B">B</span><span data-name="B"></span></div>
+                        </div>
+                        <p class="note">Use &uarr; &darr; to reorder (they cross days), &#8644; to swap for a new idea,
+                            &#10005; to remove. You can also drag rows.</p>
+                        <button type="button" class="mini" id="reset-it">Reset itinerary</button>
+                    </aside>
+                    <div id="days-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAP + COST -->
+        <section id="mapcost" class="sec" aria-labelledby="map-h">
+            <div class="wrap">
+                <p class="eyebrow reveal">04 &middot; The route &amp; the bill</p>
+                <h2 id="map-h" class="reveal">Pin it. <em>Price it.</em></h2>
+                <div class="mapbar" id="mapbar" role="group" aria-label="Choose which day to show on the map"></div>
+                <div id="map-wrap">
+                    <div id="map" role="application"
+                        aria-label="Interactive map of itinerary stops. Numbered markers follow the order of activities.">
+                    </div>
+                </div>
+                <ol class="sr" id="map-alt" aria-label="Map stops as a list"></ol>
+                <p class="note">Marker colour = whose pick: blue A, coral B, gold both. Tip: click the map, then scroll
+                    to zoom. Map &copy; OpenStreetMap contributors.</p>
+
+                <div class="cost" id="cost">
+                    <div class="glass">
+                        <p class="eyebrow">Cost estimate</p>
+                        <div class="big" id="c-total">&mdash;</div>
+                        <p class="note" id="c-sub"></p>
+                        <div class="kpis">
+                            <div class="kpi"><small>Per person</small><b id="c-pp">&mdash;</b></div>
+                            <div class="kpi"><small>Per day / person</small><b id="c-day">&mdash;</b></div>
+                            <div class="kpi"><small>Flights p.p.</small><b id="c-fl">&mdash;</b></div>
+                        </div>
+                        <div class="donutwrap">
+                            <div class="donut" role="img" id="donut-img"><svg viewBox="0 0 42 42" id="donut"
+                                    aria-hidden="true"></svg>
+                                <div class="mid"><b id="d-mid">&mdash;</b><small>per person</small></div>
+                            </div>
+                            <div class="bars" id="bars"></div>
+                        </div>
+                        <p class="note" style="margin-top:16px">Estimates only. Flights priced from India; daily costs
+                            scale with the destination&rsquo;s budget tier and your trip length.</p>
+                    </div>
+                    <div class="glass">
+                        <p class="eyebrow">Within budget?</p>
+                        <h3 style="font:600 1.9rem var(--serif)">Each traveler&rsquo;s verdict</h3>
+                        <div class="bud" id="bud"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- OUTRO -->
+        <section id="outro" class="sec" aria-labelledby="out-h">
+            <div class="outro-card glass">
+                <p class="eyebrow">05 &middot; Golden hour</p>
+                <h2 id="out-h">Two tastes. <em>One trip.</em></h2>
+                <p class="sum" id="out-sum"></p>
+                <div class="btns">
+                    <button class="cta" type="button" id="save">Save this trip</button>
+                    <button class="cta ghost" type="button" id="share">Copy share link</button>
+                    <button class="cta ghost" type="button" id="top">Start over &uarr;</button>
+                </div>
+                <footer>All prices and scores are estimates from a built-in dataset &mdash; verify before you book.
+                </footer>
+            </div>
+        </section>
+    </main>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div class="sr" id="live" aria-live="polite"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            /* ===== 0. UTILITIES ===== */
+            const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+            const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+            const lerp = (a, b, t) => a + (b - a) * t;
+            const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+            const easeIO = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;   // power2.inOut
+            const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+            const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+            /* ===== 1. DATA =====
+               Each destination: climate by month (avg temp °C, humidity %), cost tier, vibe tags,
+               mountain/beach scores, coordinates, and activity pools: m = mountain picks (A),
+               b = beach picks (B), x = blend picks (Both). Activity = [name, lat, lng]. */
+            const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            const VIBES = ['adventure', 'relaxation', 'nightlife', 'culture', 'food', 'wellness', 'offbeat', 'romantic'];
+            const TIER_DAILY = { 1: 3000, 2: 5500, 3: 9000, 4: 15000 };          // INR per person per day (estimate)
+            const SPLIT = { stay: .38, food: .24, activities: .20, transport: .18 };
+            const RATES = { INR: 1, USD: .0119, EUR: .0109 };                  // approximate, for display only
+            const DESTS = [
+                {
+                    id: 'goa', name: 'Goa + Western Ghats', country: 'India', lat: 15.30, lng: 74.05, tier: 2, flight: 7000,
+                    temp: [32, 33, 34, 34, 33, 30, 29, 29, 30, 32, 33, 32], hum: [60, 62, 65, 70, 75, 88, 90, 90, 85, 75, 65, 60],
+                    tags: ['relaxation', 'nightlife', 'food', 'culture'], act: 3, mountain: 55, beach: 92,
+                    pitch: 'Dudhsagar jungle trails and Palolem bay sit about 90 minutes apart',
+                    m: [['Dudhsagar Falls jungle trek', 15.3144, 74.3143], ['Mollem ridge hike', 15.3800, 74.2300], ['Chorla Ghat sunrise drive', 15.6010, 74.1240]],
+                    b: [['Palolem beach morning', 15.0100, 74.0232], ['Butterfly Beach kayak', 14.9930, 73.9980], ['Vagator sunset session', 15.6000, 73.7400]],
+                    x: [['Cabo de Rama fort and cliff beach', 15.0883, 73.9206], ['Anjuna cliff cafes and flea market', 15.5737, 73.7430], ['Spice plantation lunch, Ponda', 15.4030, 74.0150]]
+                },
+                {
+                    id: 'andaman', name: 'Andaman Islands', country: 'India', lat: 11.80, lng: 92.88, tier: 3, flight: 14000,
+                    temp: [28, 29, 30, 31, 30, 29, 29, 29, 29, 29, 29, 28], hum: [75, 72, 72, 75, 82, 86, 86, 85, 84, 82, 80, 77],
+                    tags: ['relaxation', 'adventure', 'romantic', 'wellness', 'offbeat'], act: 3, mountain: 40, beach: 98,
+                    pitch: 'Glass-clear Havelock beaches with forested ridges to hike nearby',
+                    m: [['Mount Harriet forest trek', 11.7360, 92.7570], ['Chidiyatapu jungle trail', 11.4950, 92.7080], ['Baratang limestone cave walk', 12.1000, 92.7700]],
+                    b: [['Radhanagar Beach morning', 11.9880, 92.9500], ['Elephant Beach snorkel', 12.0000, 92.9650], ['Bharatpur Beach, Neil Island', 11.8290, 93.0430]],
+                    x: [['Ross Island ruins and deer', 11.6770, 92.7640], ['Cellular Jail and light show', 11.6745, 92.7480], ['Kalapathar sunrise walk', 11.9700, 92.9900]]
+                },
+                {
+                    id: 'kerala', name: 'Kerala: Munnar + Varkala', country: 'India', lat: 9.35, lng: 76.70, tier: 2, flight: 8000,
+                    temp: [28, 30, 31, 31, 30, 28, 27, 27, 28, 29, 29, 28], hum: [65, 65, 68, 72, 78, 88, 90, 88, 82, 80, 75, 68],
+                    tags: ['wellness', 'culture', 'food', 'relaxation', 'offbeat', 'romantic'], act: 2, mountain: 82, beach: 75,
+                    pitch: 'Tea-hill mornings in Munnar, cliff-top sunsets at Varkala',
+                    m: [['Munnar tea estate walk', 10.0889, 77.0595], ['Anamudi base trek', 10.1670, 77.0610], ['Top Station viewpoint', 10.1180, 77.2200]],
+                    b: [['Varkala cliff beach', 8.7379, 76.7163], ['Kovalam lighthouse beach', 8.3830, 76.9790], ['Marari beach, quiet morning', 9.6000, 76.2950]],
+                    x: [['Alleppey backwater houseboat', 9.4981, 76.3388], ['Ayurveda spa day, Kumarakom', 9.6177, 76.4300], ['Fort Kochi seafood and Kathakali', 9.9658, 76.2421]]
+                },
+                {
+                    id: 'bali', name: 'Bali: Ubud + Uluwatu', country: 'Indonesia', lat: -8.55, lng: 115.20, tier: 2, flight: 38000,
+                    temp: [28, 28, 29, 29, 29, 28, 28, 28, 29, 29, 29, 28], hum: [82, 82, 80, 78, 76, 74, 72, 72, 72, 74, 78, 82],
+                    tags: ['wellness', 'culture', 'food', 'adventure', 'nightlife', 'romantic'], act: 3, mountain: 70, beach: 88,
+                    pitch: 'Volcano sunrise treks and surf-bay sunsets in one island',
+                    m: [['Mount Batur sunrise trek', -8.2421, 115.3750], ['Sekumpul waterfalls hike', -8.1930, 115.1700], ['Tegalalang rice terrace walk', -8.4333, 115.2790]],
+                    b: [['Padang Padang beach', -8.8112, 115.1000], ['Kelingking cliff, Nusa Penida', -8.7500, 115.4720], ['Seminyak sunset beach club', -8.6900, 115.1580]],
+                    x: [['Uluwatu temple cliff sunset', -8.8291, 115.0849], ['Ubud market and rice-terrace cafe', -8.5069, 115.2625], ['Lovina dolphin sunrise', -8.1600, 115.0250]]
+                },
+                {
+                    id: 'phuket', name: 'Phuket + Khao Sok', country: 'Thailand', lat: 8.40, lng: 98.55, tier: 2, flight: 24000,
+                    temp: [32, 33, 34, 35, 33, 32, 32, 32, 31, 31, 31, 31], hum: [72, 70, 72, 72, 80, 82, 82, 82, 84, 84, 80, 74],
+                    tags: ['adventure', 'nightlife', 'food', 'offbeat'], act: 4, mountain: 55, beach: 88,
+                    pitch: 'Jungle karsts at Khao Sok, then island-hopping beaches',
+                    m: [['Khao Sok lake and karst cruise', 8.9300, 98.5200], ['Khao Sok jungle trek', 8.9150, 98.5300], ['Khao Phra Taew forest trail', 8.0300, 98.3500]],
+                    b: [['Kata beach morning', 7.8200, 98.2980], ['Maya Bay boat trip', 7.6780, 98.7650], ['Nai Harn sunset', 7.7790, 98.3050]],
+                    x: [['Railay cliff climb and beach', 8.0120, 98.8390], ['Big Buddha view and beach cafe', 7.8270, 98.3130], ['Old Phuket Town food walk', 7.8840, 98.3880]]
+                },
+                {
+                    id: 'amalfi', name: 'Amalfi Coast', country: 'Italy', lat: 40.63, lng: 14.52, tier: 4, flight: 70000,
+                    temp: [13, 13, 15, 18, 22, 26, 29, 29, 25, 21, 16, 13], hum: [72, 70, 68, 66, 64, 60, 56, 58, 64, 70, 74, 74],
+                    tags: ['romantic', 'food', 'culture', 'relaxation'], act: 3, mountain: 78, beach: 70,
+                    pitch: 'Path of the Gods above, pebble coves and lemon terraces below',
+                    m: [['Path of the Gods hike', 40.6270, 14.5400], ['Monte Faito viewpoint', 40.6800, 14.4700], ['Ravello gardens and ridge walk', 40.6491, 14.6113]],
+                    b: [['Positano beach morning', 40.6280, 14.4880], ['Fornillo beach swim', 40.6270, 14.4830], ['Marina di Praia cove', 40.6190, 14.5480]],
+                    x: [['Amalfi cathedral and lemon grove', 40.6340, 14.6030], ['Capri boat day', 40.5532, 14.2222], ['Furore fjord swim and cliff-top wine', 40.6190, 14.5500]]
+                },
+                {
+                    id: 'capetown', name: 'Cape Town', country: 'South Africa', lat: -34.00, lng: 18.45, tier: 3, flight: 75000,
+                    temp: [26, 26, 25, 22, 20, 18, 18, 18, 19, 22, 23, 25], hum: [65, 66, 68, 70, 74, 76, 76, 75, 72, 68, 66, 65],
+                    tags: ['adventure', 'food', 'culture', 'nightlife', 'wellness'], act: 4, mountain: 85, beach: 72,
+                    pitch: 'Table Mountain at dawn, penguin beaches by afternoon',
+                    m: [['Table Mountain hike', -33.9628, 18.4098], ['Lions Head sunrise', -33.9355, 18.3890], ['Chapmans Peak ridge walk', -34.0750, 18.3600]],
+                    b: [['Camps Bay beach', -33.9500, 18.3770], ['Boulders penguin beach', -34.1970, 18.4510], ['Muizenberg surf lesson', -34.1080, 18.4700]],
+                    x: [['Cape Point and Cape of Good Hope', -34.3568, 18.4975], ['Llandudno sunset picnic', -34.0100, 18.3400], ['V&A Waterfront evening', -33.9030, 18.4200]]
+                },
+                {
+                    id: 'hawaii', name: 'Hawaii Big Island', country: 'USA', lat: 19.65, lng: -155.40, tier: 4, flight: 130000,
+                    temp: [27, 27, 27, 28, 28, 29, 29, 30, 30, 29, 28, 27], hum: [70, 70, 68, 66, 64, 62, 62, 62, 64, 66, 70, 72],
+                    tags: ['adventure', 'wellness', 'offbeat', 'romantic'], act: 4, mountain: 78, beach: 85,
+                    pitch: 'Volcano trails and black-sand turtle beaches on one island',
+                    m: [['Mauna Kea summit stargazing', 19.8206, -155.4681], ['Kilauea Iki crater trail', 19.4140, -155.2430], ['Waipio Valley lookout hike', 20.1160, -155.5870]],
+                    b: [['Hapuna Beach', 19.9930, -155.8250], ['Punaluu black sand and turtles', 19.1350, -155.5050], ['Kealakekua Bay snorkel', 19.4800, -155.9200]],
+                    x: [['Kona coffee farm and Captain Cook', 19.4930, -155.9250], ['Kapoho tide pools', 19.5090, -154.8180], ['Hilo market and Rainbow Falls', 19.7190, -155.1000]]
+                },
+                {
+                    id: 'vietnam', name: 'Vietnam: Da Nang + Hoi An', country: 'Vietnam', lat: 16.00, lng: 108.25, tier: 1, flight: 32000,
+                    temp: [24, 25, 27, 30, 32, 33, 33, 33, 31, 29, 27, 25], hum: [84, 86, 84, 80, 76, 72, 72, 74, 80, 84, 86, 86],
+                    tags: ['food', 'culture', 'adventure', 'offbeat'], act: 4, mountain: 70, beach: 80,
+                    pitch: 'Hai Van Pass rides and Ba Na hills, then My Khe and An Bang beaches (Sa Pa as an add-on)',
+                    m: [['Hai Van Pass ride', 16.2020, 108.1230], ['Ba Na Hills and Golden Bridge', 15.9980, 107.9880], ['Son Tra jungle ride', 16.1200, 108.2700]],
+                    b: [['My Khe beach morning', 16.0500, 108.2470], ['An Bang beach lunch', 15.9140, 108.3600], ['Cham Islands snorkel', 15.9530, 108.5100]],
+                    x: [['Hoi An old town lantern night', 15.8801, 108.3380], ['Marble Mountains and Non Nuoc beach', 16.0040, 108.2630], ['Da Nang street-food and coffee walk', 16.0680, 108.2240]]
+                },
+                {
+                    id: 'srilanka', name: 'Sri Lanka: Ella + South Coast', country: 'Sri Lanka', lat: 6.60, lng: 80.80, tier: 1, flight: 22000,
+                    temp: [28, 29, 30, 31, 30, 29, 29, 29, 29, 29, 28, 28], hum: [78, 76, 76, 80, 84, 85, 84, 84, 84, 84, 84, 80],
+                    tags: ['culture', 'offbeat', 'adventure', 'wellness', 'food'], act: 3, mountain: 72, beach: 82,
+                    pitch: 'Tea-country hikes near Ella, a scenic train ride from Mirissa and Galle',
+                    m: [['Little Adams Peak and Ella Rock', 6.8760, 81.0580], ['Horton Plains Worlds End', 6.8020, 80.8010], ['Nuwara Eliya tea trail', 6.9497, 80.7891]],
+                    b: [['Mirissa whale-watch and beach', 5.9483, 80.4716], ['Unawatuna beach', 6.0100, 80.2490], ['Hikkaduwa snorkel', 6.1395, 80.1063]],
+                    x: [['Nine Arch Bridge and scenic train', 6.8767, 81.0603], ['Galle Fort sunset walk', 6.0267, 80.2170], ['Weligama stilt fishermen', 5.9740, 80.4290]]
+                },
+                {
+                    id: 'norway', name: 'Norway Fjords', country: 'Norway', lat: 60.65, lng: 6.60, tier: 4, flight: 80000,
+                    temp: [2, 3, 6, 11, 16, 19, 22, 21, 16, 10, 5, 2], hum: [80, 76, 70, 64, 62, 64, 68, 72, 76, 80, 82, 82],
+                    tags: ['adventure', 'offbeat', 'wellness', 'romantic'], act: 4, mountain: 92, beach: 35,
+                    pitch: 'Dramatic peaks plunging into fjords, with sheltered swim spots',
+                    m: [['Flam railway and Aurlandsdalen trail', 60.8660, 7.1600], ['Ulriken summit above Bergen', 60.3770, 5.3920], ['Stegastein viewpoint walk', 60.9060, 7.1850]],
+                    b: [['Kayak the Naeroyfjord', 60.8780, 6.8420], ['Ulvik fjord-side swim', 60.5710, 6.9150], ['Sotra island sandy cove', 60.3300, 5.0700]],
+                    x: [['Bryggen and fish market', 60.3972, 5.3243], ['Hardanger cider route', 60.3700, 6.1400], ['Gudvangen to Flam fjord cruise', 60.8600, 7.0000]]
+                },
+                {
+                    id: 'costarica', name: 'Costa Rica: Arenal + Pacific', country: 'Costa Rica', lat: 9.90, lng: -84.60, tier: 3, flight: 120000,
+                    temp: [28, 29, 30, 30, 29, 28, 28, 28, 28, 27, 27, 27], hum: [76, 74, 74, 78, 86, 88, 88, 90, 92, 92, 88, 82],
+                    tags: ['adventure', 'wellness', 'offbeat', 'food'], act: 4, mountain: 75, beach: 88,
+                    pitch: 'Volcano and cloud-forest days, Pacific surf beaches for the rest',
+                    m: [['Arenal volcano hike', 10.4630, -84.7030], ['Monteverde hanging bridges', 10.3000, -84.8250], ['Rio Celeste waterfall trek', 10.7060, -85.0950]],
+                    b: [['Manuel Antonio beach', 9.3920, -84.1370], ['Santa Teresa surf', 9.6470, -85.1690], ['Uvita whale-tail beach', 9.1620, -83.7440]],
+                    x: [['Tabacon hot springs at sunset', 10.4980, -84.7220], ['Nauyaca waterfalls swim', 9.2736, -83.8788], ['Tarcoles river and Pacific lunch', 9.7730, -84.6140]]
+                }
+            ];
+            const FILL = {
+                A: ['Easy ridge walk and viewpoint picnic', 'Local trail with a village stop', 'Sunrise viewpoint drive', 'Forest or valley wander', 'Hilltop cafe and cloud-watching', 'Scenic switchback ride'],
+                B: ['Slow beach morning and swim', 'Snorkel or paddle session', 'Sunset on the sand', 'Seafood lunch by the water', 'Coastal walk and tide pools', 'Beach-club afternoon'],
+                X: ['Market wander and street food', 'Slow cafe morning', 'Local cooking class', 'Golden-hour coastal viewpoint', 'Spa and unwind hour', 'Free evening stroll and dinner']
+            };
+
+            /* ===== 2. SCORING ENGINE (pure functions) ===== */
+            const W = { climate: .30, budget: .20, vibe: .20, affinity: .30 };
+            const TOL_T = { low: 6, medium: 10, high: 15 };   // °C outside comfy range before temp score hits 0
+            const TOL_H = { low: 60, medium: 72, high: 85 };  // humidity % considered comfortable
+            function climateFit(p, d, month) {
+                const t = d.temp[month], h = d.hum[month];
+                const out = Math.max(p.tmin - t, t - p.tmax, 0);
+                const sT = clamp(100 - out * (100 / TOL_T[p.tol]), 0, 100);
+                const sH = clamp(100 - Math.max(0, h - TOL_H[p.tol]) * 3.5, 0, 100);
+                return .75 * sT + .25 * sH;
+            }
+            function budgetFit(p, costPP) {
+                const ratio = costPP / p.budget, allow = p.flex === 'flexible' ? .15 : 0;
+                const stretch = Math.min(Math.max(ratio - 1, 0), allow), over = Math.max(0, ratio - 1 - allow);
+                return clamp(100 - stretch * 60 - over * 220, 0, 100);
+            }
+            function vibeFit(p, d) {
+                const matched = p.vibes.filter(v => d.tags.includes(v)).length;
+                const base = p.vibes.length ? Math.min(100, 100 * matched / Math.min(p.vibes.length, 3)) : 60;
+                const act = 100 - Math.abs(p.act - d.act) * 22;
+                return .75 * base + .25 * clamp(act, 0, 100);
+            }
+            function satisfaction(p, role, d, month, costPP) {
+                const climate = climateFit(p, d, month), budget = budgetFit(p, costPP), vibe = vibeFit(p, d);
+                const affinity = role === 'A' ? d.mountain : d.beach;
+                const total = W.climate * climate + W.budget * budget + W.vibe * vibe + W.affinity * affinity;
+                return { total, climate, budget, vibe, affinity };
+            }
+            function harmony(sA, sB) { return .5 * ((sA + sB) / 2) + .35 * Math.min(sA, sB) + .15 * (100 - Math.abs(sA - sB)); }
+            function whyText(d, a, b, names) {
+                const gap = Math.abs(a.total - b.total), lead = a.total > b.total ? names.A : names.B;
+                const note = gap <= 8 ? 'Near-equal happiness' : 'Edges toward ' + lead + ' by ' + Math.round(gap) + ' pts, blend days even it out';
+                return d.pitch + '. ' + note + '.';
+            }
+            function rankDestinations(S) {
+                return DESTS.map(d => {
+                    const cost = costEstimate(d, S.days).perPerson.total;
+                    const a = satisfaction(S.prof.A, 'A', d, S.month, cost), b = satisfaction(S.prof.B, 'B', d, S.month, cost);
+                    return { d, a, b, h: harmony(a.total, b.total), cost, why: whyText(d, a, b, S.names) };
+                }).sort((x, y) => y.h - x.h);
+            }
+
+            /* ===== 3. ITINERARY GENERATOR (pure-ish; uid counter only) ===== */
+            let _uid = 0; const nextUid = () => 'u' + (++_uid);
+            const SLOTS = ['Morning', 'Afternoon', 'Evening', 'Night'];
+            function activity(d, K, i) {
+                const pool = d[K === 'A' ? 'm' : K === 'B' ? 'b' : 'x'];
+                if (i < pool.length) { const p = pool[i]; return { id: K + i, kind: K, name: p[0], lat: p[1], lng: p[2] }; }
+                const j = i - pool.length, ang = j * 2.4 + (K === 'A' ? 0 : K === 'B' ? 2 : 4);
+                return { id: K + i, kind: K, name: FILL[K][j % 6] + (j >= 6 ? ' II' : ''), lat: d.lat + .02 * Math.sin(ang), lng: d.lng + .02 * Math.cos(ang * 1.3) };
+            }
+            function mkAct(d, id) { return Object.assign({ uid: nextUid() }, activity(d, id[0], +id.slice(1))); }
+            function planDays(days, sA, sB) {
+                const targetA = clamp(.5 + (sB - sA) / 200, .35, .65), plan = []; let a = 0, b = 0;
+                for (let i = 0; i < days; i++) {
+                    if (i % 3 === 0) { plan.push('X'); continue; }                 // every third day is a blend day
+                    const wantA = (a + b === 0) ? targetA >= .5 : (a / (a + b) < targetA);   // lean toward whoever is behind
+                    plan.push(wantA ? 'A' : 'B'); wantA ? a++ : b++;
+                }
+                return plan;
+            }
+            function generateItinerary(d, days, sA, sB) {
+                const plan = planDays(days, sA, sB), next = { A: 0, B: 0, X: 0 }; let ta = 0, tb = 0, tx = 0;
+                const mk = K => { const act = activity(d, K, next[K]++); K === 'A' ? ta++ : K === 'B' ? tb++ : tx++; return Object.assign({ uid: nextUid() }, act); };
+                return plan.map(t => {
+                    let slots;
+                    if (t === 'A') slots = ['A', 'A', 'X']; else if (t === 'B') slots = ['B', 'B', 'X'];
+                    else { const n = ta + tb + tx || 1; slots = ['X', 'X', ((ta + tx / 2) / n < .5) ? 'A' : 'B']; }
+                    return slots.map(mk);
+                });
+            }
+            function fairness(itin) {
+                let a = 0, b = 0, x = 0; itin.forEach(day => day.forEach(s => { s.kind === 'A' ? a++ : s.kind === 'B' ? b++ : x++; }));
+                const n = a + b + x, pa = n ? ((a + x / 2) / n) * 100 : 50; return { a, b, x, n, pctA: pa, pctB: 100 - pa };
+            }
+            function dayType(day) {
+                const c = { A: 0, B: 0, X: 0 }; day.forEach(s => c[s.kind]++);
+                if (!day.length) return { cls: 'E', label: 'Free day' };
+                if (c.A >= 2 && c.A > c.B) return { cls: 'A', label: 'Mountain day' };
+                if (c.B >= 2 && c.B > c.A) return { cls: 'B', label: 'Beach day' };
+                return { cls: 'X', label: 'Blend day' };
+            }
+            function findAct(itin, uid) { for (let d = 0; d < itin.length; d++) { const i = itin[d].findIndex(a => a.uid === uid); if (i > -1) return { d, i }; } return null; }
+            function usedIds(itin) { const s = new Set(); itin.forEach(day => day.forEach(a => s.add(a.id))); return s; }
+            function removeAct(itin, uid) { const f = findAct(itin, uid); if (!f) return false; itin[f.d].splice(f.i, 1); return true; }
+            function moveAct(itin, uid, dir) {
+                const f = findAct(itin, uid); if (!f) return false; const { d, i } = f, day = itin[d];
+                if (dir < 0) { if (i > 0) [day[i - 1], day[i]] = [day[i], day[i - 1]]; else if (d > 0) itin[d - 1].push(day.splice(i, 1)[0]); else return false; }
+                else { if (i < day.length - 1) [day[i + 1], day[i]] = [day[i], day[i + 1]]; else if (d < itin.length - 1) itin[d + 1].unshift(day.splice(i, 1)[0]); else return false; }
+                return true;
+            }
+            function dropAct(itin, uid, toDay, toIdx) {
+                const f = findAct(itin, uid); if (!f) return false;
+                const act = itin[f.d].splice(f.i, 1)[0]; if (f.d === toDay && f.i < toIdx) toIdx--;
+                itin[toDay].splice(clamp(toIdx, 0, itin[toDay].length), 0, act); return true;
+            }
+            function altIds(d) { const out = [];['A', 'B', 'X'].forEach(K => { const n = d[K === 'A' ? 'm' : K === 'B' ? 'b' : 'x'].length; for (let i = 0; i < n + 8; i++)out.push(K + i); }); return out; }
+            function swapAct(d, itin, uid) {
+                const f = findAct(itin, uid); if (!f) return false;
+                const cur = itin[f.d][f.i], list = altIds(d), used = usedIds(itin), start = Math.max(0, list.indexOf(cur.id));
+                for (let s = 1; s <= list.length; s++) {
+                    const id = list[(start + s) % list.length];
+                    if (!used.has(id)) { const keep = cur.uid; itin[f.d][f.i] = Object.assign(activity(d, id[0], +id.slice(1)), { uid: keep }); return true; }
+                }
+                return false;
+            }
+            function addAct(d, itin, day) {
+                const fr = fairness(itin), K = fr.pctA < 46 ? 'A' : fr.pctA > 54 ? 'B' : 'X', used = usedIds(itin);
+                let i = 0; while (used.has(K + i)) i++;
+                itin[day].push(mkAct(d, K + i)); return true;
+            }
+
+            /* ===== 4. COST MODEL (pure functions) ===== */
+            function costEstimate(d, days) {
+                const daily = TIER_DAILY[d.tier], r = v => Math.round(v / 100) * 100;
+                const pp = { flights: d.flight, stay: r(daily * SPLIT.stay * days), food: r(daily * SPLIT.food * days), activities: r(daily * SPLIT.activities * days), transport: r(daily * SPLIT.transport * days) };
+                pp.total = pp.flights + pp.stay + pp.food + pp.activities + pp.transport;
+                const both = {}; Object.keys(pp).forEach(k => both[k] = pp[k] * 2);
+                return { perPerson: pp, both, daily };
+            }
+            function money(inr, cur) {
+                return new Intl.NumberFormat(cur === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(Math.round(inr * RATES[cur]));
+            }
+            function budgetVerdict(p, costPP) {
+                const ratio = costPP / p.budget, allow = p.flex === 'flexible' ? .15 : 0;
+                if (ratio <= 1) return 'ok'; if (ratio <= 1 + allow) return 'warn'; return 'bad';
+            }
+
+            /* ===== 5. APP STATE ===== */
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches || /[?&]reduce=1/.test(location.search);
+            const mobile = matchMedia('(max-width:768px)').matches || matchMedia('(pointer:coarse)').matches;
+            const hasGSAP = typeof window.gsap !== 'undefined' && typeof window.ScrollTrigger !== 'undefined';
+            const S = { s: 0, mx: 0, my: 0 };                  // shared scroll coordinate (section index + progress) and mouse
+            const state = {
+                names: { A: 'Traveler A', B: 'Traveler B' },
+                prof: {
+                    A: { tmin: 8, tmax: 24, tol: 'high', budget: 150000, flex: 'flexible', vibes: ['adventure', 'wellness', 'offbeat'], act: 4 },
+                    B: { tmin: 24, tmax: 33, tol: 'medium', budget: 110000, flex: 'strict', vibes: ['relaxation', 'food', 'romantic', 'nightlife'], act: 2 }
+                },
+                days: 7, month: 0, cur: 'INR', destId: null, userPicked: false, itin: [], selDay: null, grow: reduced ? 1 : 0, pendingIt: null
+            };
+            let RANK = [], TOP = [];
+            const nm = k => (state.names[k] || '').trim() || ('Traveler ' + k);
+            const fmtMoney = inr => money(inr, state.cur);
+            const curRow = () => RANK.find(r => r.d.id === state.destId) || RANK[0];
+
+            /* ===== 6. 3D SCENE (Three.js) ===== */
+            function terrainHeight(x, z) {
+                if (x > 0) return 0;
+                const m = smooth(0, -34, x);
+                const fb = (a, b) => { let s = 0, amp = .5, f = 1; for (let o = 0; o < 4; o++) { s += amp * vnoise(a * f, b * f); f *= 2.03; amp *= .5; } return s; };
+                const r = fb(x * .045 + 3, z * .045), ridge = 1 - Math.abs(2 * fb(x * .03 + 9, z * .03 + 4) - 1);
+                return m * (4 + 22 * ridge * ridge + 8 * r) + smooth(0, -5, x) * .6 - .3;
+            }
+            function vnoise(x, z) {
+                const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+                const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+                return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+            }
+            function groundAt(xw, z, sep) { if (xw <= -sep) return terrainHeight(xw + sep, z); if (xw >= sep) return .2; return -1.2; }
+
+            function buildScene3D() {
+                const T3 = THREE, V = T3.Vector3, Col = T3.Color;
+                let renderer, scene, camera, sky, landGroup, oceanMesh, seam, stars, motes, orb, orbHalo, pathGroup, markers, sun, hemi, rim, curve;
+                let oX, oZ, oCount, lastOpacity = -1, lastFov = 0, t0 = 0;
+                const canvas = document.getElementById('gl');
+                const NUM = ['fov', 'sep', 'fogFar', 'sunI', 'hemi', 'seam', 'stars'], COL = ['fog', 'top', 'mid', 'bot', 'sunCol'];
+                const mkState = o => { const s = { pos: new V(...o.pos), look: new V(...o.look) }; NUM.forEach(k => s[k] = o[k]); COL.forEach(k => s[k] = new Col(o[k])); return s; };
+                const lerpState = (out, a, b, t) => { out.pos.lerpVectors(a.pos, b.pos, t); out.look.lerpVectors(a.look, b.look, t); NUM.forEach(k => out[k] = lerp(a[k], b[k], t)); COL.forEach(k => out[k].copy(a[k]).lerp(b[k], t)); };
+                const dampState = (c, tg, k) => { c.pos.lerp(tg.pos, k); c.look.lerp(tg.look, k); NUM.forEach(n => c[n] = lerp(c[n], tg[n], k)); COL.forEach(n => c[n].lerp(tg[n], k)); };
+
+                // Keyframes per scroll stage: 0 hero, 1 prefs, 2 scoring, 3 itinerary start, 4 itinerary end / map, 5 outro (sunset)
+                const KD = [
+                    { pos: [0, 9, 24], look: [0, 7, -40], fov: 55, sep: 0, fogFar: 190, sunI: .9, hemi: .8, seam: .55, stars: .9, fog: 0x4a4682, top: 0x0a1033, mid: 0x303a85, bot: 0xff9d7a, sunCol: 0xffb48a },
+                    { pos: [0, 5.5, -10], look: [0, 5, -75], fov: 64, sep: 19, fogFar: 150, sunI: .5, hemi: .6, seam: .8, stars: 1, fog: 0x1c2158, top: 0x070b22, mid: 0x1b2160, bot: 0x7a5ab0, sunCol: 0xff9a80 },
+                    { pos: [0, 7, -42], look: [0, 6, -100], fov: 60, sep: 13, fogFar: 150, sunI: .6, hemi: .7, seam: .7, stars: 1, fog: 0x1b3466, top: 0x0b0f2c, mid: 0x23306f, bot: 0x3a8fc4, sunCol: 0xffb090 },
+                    { pos: [0, 20, -60], look: [0, 10, -100], fov: 62, sep: 0, fogFar: 130, sunI: .8, hemi: 1, seam: .3, stars: .6, fog: 0x5d7fb5, top: 0x0e1a3d, mid: 0x5f84c4, bot: 0xdfeaff, sunCol: 0xcfe4ff },
+                    { pos: [0, 10, -160], look: [0, 6, -200], fov: 62, sep: 0, fogFar: 130, sunI: 1, hemi: .9, seam: .3, stars: .4, fog: 0x1c8da0, top: 0x04202f, mid: 0x0b6a86, bot: 0x3de0d0, sunCol: 0xffd0a0 },
+                    { pos: [0, 16, -122], look: [0, 6, -215], fov: 52, sep: 2.5, fogFar: 280, sunI: 1.8, hemi: .8, seam: .9, stars: .5, fog: 0xa9506a, top: 0x1a0d3d, mid: 0x8a3a74, bot: 0xff9050, sunCol: 0xffa060 }
+                ];
+                const K = KD.map(mkState), Tg = mkState(KD[0]), Cu = mkState(KD[0]);
+                const camOff = new V(0, 2.6, 3.6), tmpA = new V(), tmpB = new V();
+                function camAt(f, pos, look) { curve.getPoint(Math.max(0, f - .05), tmpA); pos.copy(tmpA).add(camOff); curve.getPoint(Math.min(1, f + .05), look); }
+
+                function landColor(h, x, i, c, cs) {
+                    if (h < 1.2 && x > -8) c.copy(cs.sand);
+                    else if (h < 7) c.copy(cs.pine).lerp(cs.rock, smooth(2, 7, h));
+                    else if (h < 15) c.copy(cs.rock).lerp(cs.light, smooth(7, 15, h));
+                    else c.copy(cs.light).lerp(cs.snow, smooth(15, 21, h));
+                    c.offsetHSL(0, 0, (hash(i, 3) - .5) * .08);
+                }
+                function build() {
+                    scene = new T3.Scene(); scene.fog = new T3.Fog(0x4a4682, 25, 190);
+                    camera = new T3.PerspectiveCamera(55, innerWidth / innerHeight, .5, 1400);
+                    // Sky dome with gradient + sun glow at the seam on the horizon
+                    sky = new T3.Mesh(new T3.SphereGeometry(520, 32, 16), new T3.ShaderMaterial({
+                        side: T3.BackSide, depthWrite: false, fog: false,
+                        uniforms: { top: { value: new Col() }, mid: { value: new Col() }, bot: { value: new Col() }, sunCol: { value: new Col() }, sunI: { value: 1 } },
+                        vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+                        fragmentShader: 'uniform vec3 top,mid,bot,sunCol;uniform float sunI;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=mix(bot,mid,smoothstep(-.05,.25,h));c=mix(c,top,smoothstep(.2,.8,h));float s=max(dot(d,normalize(vec3(0.,.06,-1.))),0.);c+=sunCol*(pow(s,48.)*1.2+pow(s,6.)*.25)*sunI;gl_FragColor=vec4(c,1.);}'
+                    }));
+                    sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+                    // Stars
+                    const sc = mobile ? 250 : 520, sp = new Float32Array(sc * 3);
+                    for (let i = 0; i < sc; i++) { const u = Math.random() * Math.PI * 2, y = .08 + Math.random() * .92, r = Math.sqrt(1 - y * y); sp.set([Math.cos(u) * r * 480, y * 480, Math.sin(u) * r * 480], i * 3); }
+                    const sg = new T3.BufferGeometry(); sg.setAttribute('position', new T3.BufferAttribute(sp, 3));
+                    stars = new T3.Points(sg, new T3.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: .9, fog: false, depthWrite: false }));
+                    stars.frustumCulled = false; scene.add(stars);
+                    // Lights
+                    hemi = new T3.HemisphereLight(0xa5c0ff, 0x3a2a5a, .8); scene.add(hemi);
+                    sun = new T3.DirectionalLight(0xffb48a, .9); sun.position.set(40, 22, -80); scene.add(sun);
+                    rim = new T3.PointLight(0xff8a6a, 1.3, 95); scene.add(rim);
+                    // Mountains (left) -- low-poly heightfield with vertex colours
+                    landGroup = new T3.Group(); scene.add(landGroup);
+                    const ws = mobile ? 23 : 46, ls = mobile ? 75 : 150;
+                    const lg = new T3.PlaneGeometry(92, 300, ws, ls); lg.rotateX(-Math.PI / 2); lg.translate(-46, 0, -110);
+                    const lp = lg.attributes.position, ln = lp.count, lc = new Float32Array(ln * 3), c = new Col();
+                    const cs = { sand: new Col(0xe9cfa6), pine: new Col(0x1d4b57), rock: new Col(0x4a6290), light: new Col(0x9fb4d8), snow: new Col(0xffffff) };
+                    for (let i = 0; i < ln; i++) {
+                        let x = lp.getX(i), z = lp.getZ(i);
+                        if (x < -.01 && x > -91.9) x += (hash(i, 7) - .5) * 1.1; z += (hash(i, 13) - .5) * 1.1;
+                        const h = terrainHeight(x, z); lp.setXYZ(i, x, h, z); landColor(h, x, i, c, cs); lc[i * 3] = c.r; lc[i * 3 + 1] = c.g; lc[i * 3 + 2] = c.b;
+                    }
+                    lg.setAttribute('color', new T3.BufferAttribute(lc, 3));
+                    const land = new T3.Mesh(lg, new T3.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95, metalness: 0 }));
+                    land.frustumCulled = false; landGroup.add(land);
+                    // Low-poly pines on the foothills (instanced)
+                    const pc = mobile ? 160 : 520, pines = new T3.InstancedMesh(new T3.ConeGeometry(.9, 3.2, 5), new T3.MeshStandardMaterial({ flatShading: true, roughness: 1 }), pc), dm = new T3.Object3D(), pcol = new Col();
+                    let placed = 0, tries = 0;
+                    while (placed < pc && tries < 6000) {
+                        tries++; const x = -9 - Math.random() * 40, z = 30 - Math.random() * 280, h = terrainHeight(x, z);
+                        if (h < 1.6 || h > 8) continue; dm.position.set(x, h + 1.3, z); dm.scale.setScalar(.7 + Math.random() * .9); dm.updateMatrix(); pines.setMatrixAt(placed, dm.matrix);
+                        pcol.setHSL(.42 + Math.random() * .08, .45, .14 + Math.random() * .1); pines.setColorAt(placed, pcol); placed++;
+                    }
+                    pines.count = placed; pines.frustumCulled = false; landGroup.add(pines);
+                    // Ocean (right) -- animated low-poly waves
+                    const og = new T3.PlaneGeometry(92, 300, mobile ? 15 : 30, mobile ? 50 : 100); og.rotateX(-Math.PI / 2); og.translate(46, 0, -110);
+                    const op = og.attributes.position; oCount = op.count; oX = new Float32Array(oCount); oZ = new Float32Array(oCount);
+                    for (let i = 0; i < oCount; i++) { oX[i] = op.getX(i); oZ[i] = op.getZ(i); }
+                    oceanMesh = new T3.Mesh(og, new T3.MeshStandardMaterial({ color: 0x14b8c4, flatShading: true, roughness: .35, metalness: .15, emissive: 0x053a4a, emissiveIntensity: .6 }));
+                    oceanMesh.frustumCulled = false; scene.add(oceanMesh);
+                    // Valley floor revealed when the landscapes part, and the glowing blend seam
+                    const fl = new T3.Mesh(new T3.PlaneGeometry(500, 500).rotateX(-Math.PI / 2).translate(0, -1.6, -110), new T3.MeshBasicMaterial({ color: 0x0b0d26 })); fl.frustumCulled = false; scene.add(fl);
+                    seam = new T3.Mesh(new T3.PlaneGeometry(1.4, 300).rotateX(-Math.PI / 2).translate(0, .55, -110), new T3.MeshBasicMaterial({ color: 0xffb070, transparent: true, opacity: .5, blending: T3.AdditiveBlending, depthWrite: false }));
+                    seam.frustumCulled = false; scene.add(seam);
+                    // Fireflies
+                    const mc = mobile ? 120 : 320, mp = new Float32Array(mc * 3);
+                    for (let i = 0; i < mc; i++)mp.set([(Math.random() - .5) * 100, 1 + Math.random() * 28, 30 - Math.random() * 290], i * 3);
+                    const mg = new T3.BufferGeometry(); mg.setAttribute('position', new T3.BufferAttribute(mp, 3));
+                    motes = new T3.Points(mg, new T3.PointsMaterial({ color: 0xffd9a0, size: .4, transparent: true, opacity: .7, blending: T3.AdditiveBlending, depthWrite: false })); motes.frustumCulled = false; scene.add(motes);
+                    // Glowing itinerary path winding from alpine ridges to the sea
+                    const pts = [];
+                    for (let i = 0; i <= 8; i++) {
+                        const t = i / 8, z = -78 - 86 * t, x = -24 + 48 * smooth(0, 1, t) + 5 * Math.sin(t * 7);
+                        let g = x < 0 ? terrainHeight(x, z) : .4;
+                        [[5, 0], [-5, 0], [0, 5], [0, -5]].forEach(o => { const xx = x + o[0], gg = xx < 0 ? terrainHeight(xx, z + o[1]) : .4; if (gg > g) g = gg; });
+                        pts.push(new V(x, g + 4.2 + 2.2 * (1 - t), z));
+                    }
+                    curve = new T3.CatmullRomCurve3(pts, false, 'catmullrom', .5);
+                    pathGroup = new T3.Group(); scene.add(pathGroup);
+                    const TS = 200, RS = 8, tubeCols = (radius, op, add) => {
+                        const g = new T3.TubeGeometry(curve, TS, radius, RS, false), n = g.attributes.position.count, arr = new Float32Array(n * 3), cc = new Col(), c1 = new Col(0xcfe4ff), c2 = new Col(0xffc46b), c3 = new Col(0x2fe0d0);
+                        for (let v = 0; v < n; v++) { const t = Math.floor(v / (RS + 1)) / TS; t < .5 ? cc.copy(c1).lerp(c2, t * 2) : cc.copy(c2).lerp(c3, (t - .5) * 2); arr.set([cc.r, cc.g, cc.b], v * 3); }
+                        g.setAttribute('color', new T3.BufferAttribute(arr, 3));
+                        return new T3.Mesh(g, new T3.MeshBasicMaterial({ vertexColors: true, transparent: op < 1, opacity: op, blending: add ? T3.AdditiveBlending : T3.NormalBlending, depthWrite: !add, fog: false }));
+                    };
+                    const core = tubeCols(.28, 1, false), halo = tubeCols(.95, .15, true); core.frustumCulled = false; halo.frustumCulled = false; pathGroup.add(core, halo);
+                    orb = new T3.Mesh(new T3.SphereGeometry(.6, 16, 16), new T3.MeshBasicMaterial({ color: 0xfff2d0, fog: false }));
+                    orbHalo = new T3.Mesh(new T3.SphereGeometry(1.7, 16, 16), new T3.MeshBasicMaterial({ color: 0xffc46b, transparent: true, opacity: .25, blending: T3.AdditiveBlending, depthWrite: false, fog: false }));
+                    scene.add(orb, orbHalo);
+                    markers = new T3.Group(); scene.add(markers);
+                    // Camera keyframes 3 and 4 come from the path itself
+                    camAt(0, K[3].pos, K[3].look); camAt(1, K[4].pos, K[4].look);
+                    Cu.pos.copy(K[0].pos); Cu.look.copy(K[0].look);
+                }
+                function disposeObj(o) { o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) { (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => m.dispose()); } }); }
+                function setDays(kinds) {
+                    while (markers.children.length) { const c = markers.children.pop(); disposeObj(c); }   // free old marker geometry
+                    const col = { A: 0x8ec5ff, B: 0xff8a78, X: 0xffc46b, E: 0xffffff }, n = kinds.length;
+                    kinds.forEach((k, i) => {
+                        const p = curve.getPoint(n === 1 ? 0 : i / (n - 1));
+                        const m = new T3.Mesh(new T3.SphereGeometry(.55, 12, 12), new T3.MeshBasicMaterial({ color: col[k] || 0xffffff, fog: false }));
+                        const h = new T3.Mesh(new T3.SphereGeometry(1.25, 12, 12), new T3.MeshBasicMaterial({ color: col[k] || 0xffffff, transparent: true, opacity: .18, blending: T3.AdditiveBlending, depthWrite: false, fog: false }));
+                        m.position.copy(p); h.position.copy(p); markers.add(m, h);
+                    });
+                }
+                function resize() {
+                    if (!renderer) return; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.25 : 2));
+                    renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); lastFov = 0;
+                }
+                function fadeFor(s) { return s < 4.5 ? 1 - smooth(3.85, 4.25, s) : smooth(4.7, 5.2, s); }
+
+                function frame(now, dt) {
+                    if (document.hidden) return;
+                    dt = Math.min(dt || .016, .05); const t = now / 1000;
+                    const s = clamp(S.s, 0, 5), i = Math.min(4, Math.floor(s)), f = s - i;
+                    lerpState(Tg, K[i], K[i + 1], i === 3 ? f : easeIO(f));
+                    if (i === 3) camAt(f, Tg.pos, Tg.look);                         // camera rides the glowing path
+                    dampState(Cu, Tg, 1 - Math.pow(.0025, dt));                      // scrub smoothing
+                    // canvas fade (3D dissolves into the flat map, returns at sunset)
+                    const op = fadeFor(s);
+                    if (Math.abs(op - lastOpacity) > .004) { canvas.style.opacity = op.toFixed(3); lastOpacity = op; }
+                    if (op < .02) return;                                           // nothing visible: skip rendering
+                    // scene state from the single timeline
+                    landGroup.position.x = -Cu.sep; oceanMesh.position.x = Cu.sep;
+                    scene.fog.color.copy(Cu.fog); scene.fog.far = Cu.fogFar; scene.fog.near = 22;
+                    const u = sky.material.uniforms; u.top.value.copy(Cu.top); u.mid.value.copy(Cu.mid); u.bot.value.copy(Cu.bot); u.sunCol.value.copy(Cu.sunCol); u.sunI.value = Cu.sunI;
+                    sun.color.copy(Cu.sunCol); sun.intensity =
